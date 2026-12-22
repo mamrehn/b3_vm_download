@@ -13,7 +13,7 @@ braucht keine Änderung hier, nur die neue *.ova auf den Download-Quellen.
 | `hilfe.html` | Hilfe bei Problemen, aufklappbar (Gerät, VT-x, Schildkröte, 8 GB RAM, Import, Anzeige, Austauschordner, alte VM) |
 | `app.js` | Hinweis für Geräte, auf denen die VM nicht läuft (Handy, Chromebook, Mac mit Apple-Chip, Windows auf ARM); zufällige Download-Quelle |
 | `app.css` | das Wenige, das der Styleguide nicht hat (nur Tokens) |
-| `style.css`, `b3.js`, `fonts/` | [B3-Styleguide](https://github.com/mamrehn/b3_it_styleguide_for_webapps) 6.5, **unverändert** kopiert; bei einem neuen Styleguide ganze Dateien ersetzen |
+| `style.css`, `b3.js`, `fonts/` | [B3-Styleguide](https://github.com/mamrehn/b3_it_styleguide_for_webapps) 6.9, **unverändert** kopiert; bei einem neuen Styleguide ganze Dateien ersetzen |
 | `.github/workflows/pages.yml` | veröffentlicht die Seite bei jedem Push auf `main` über GitHub Actions |
 
 **Download-Quellen ändern:** die Liste in `index.html` unter „Andere Download-Quelle wählen“. Quellen mit

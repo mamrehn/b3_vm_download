@@ -1,6 +1,6 @@
 /* ================================================================
    B3 Schulportal Styleguide — style.css
-   Version 6.5 · light + dark (default: follows the system) · school blue + IT green
+   Version 6.9 · light + dark (default: follows the system) · school blue + IT green
 
    The one stylesheet for standalone B3 web apps. Documentation,
    markup contracts and rules: STYLEGUIDE.md. Living demo: index.html.
@@ -21,6 +21,7 @@
 
    App code never writes raw hex values — only these tokens.
    UI embedded in Mebis/WebUntis/Oncoo uses mebis/b3-mebis.css instead.
+   Quizzes, flashcards and votes may add play.css (PLAYFUL.md).
 
    Design language (v6): paper, not dashboard. White page, content
    held by type and rules instead of floating cards; hairlines, no
@@ -350,6 +351,7 @@ body {
   font-weight: var(--font-weight-normal);
   line-height: var(--line-height-normal);
   min-height: 100vh;
+  min-height: 100dvh;   /* phones: without the part under the address bar */
   display: flex;
   flex-direction: column;
   -webkit-font-smoothing: antialiased;
@@ -1083,6 +1085,15 @@ a.app-brand:hover {
   cursor: not-allowed;
 }
 
+/* A ghost button stays a ghost when disabled: a filled well would read as
+   „pressed“ next to its neighbours in a command bar or toolbar. */
+.btn.ghost:disabled,
+.btn.ghost[aria-disabled="true"] {
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.55;
+}
+
 /* Busy: <button class="btn primary" aria-busy="true" disabled> —
    spinner before the label; keep the label ("Wird gespeichert …") */
 .btn[aria-busy="true"]::before,
@@ -1355,6 +1366,18 @@ button.pill[aria-pressed="true"]:hover {
   pointer-events: none;
 }
 
+/* b3.js puts the region in the top layer (popover), so toasts stay
+   visible over an open modal; undo the UA popover box */
+.toast-region[popover] {
+  inset: auto var(--space-6) var(--space-6) auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
 .toast {
   display: flex;
   align-items: center;
@@ -1407,6 +1430,38 @@ body > .toast {
 .toast-close:hover {
   opacity: 1;
   background: rgba(255, 255, 255, 0.12);
+}
+
+/* One action in a toast — „Rückgängig“, „Konfigurieren“. A text
+   button in the toast's own ink, underlined like a link. */
+.toast-action {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-toast-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.toast-action + .toast-close {
+  margin-left: 0;
+}
+
+/* The focus ring must show on the always-dark toast */
+.toast :focus-visible {
+  outline-color: var(--color-toast-text);
 }
 
 @keyframes b3-toast-in {
@@ -1942,6 +1997,16 @@ legend.form-label {
   cursor: pointer;
 }
 
+/* A disabled choice says so on the whole row, not only on its box */
+:is(.check, .switch, .radio-option, .checkbox-option):has(input:disabled) {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+:is(.check, .radio-option, .checkbox-option) input:disabled {
+  cursor: not-allowed;
+}
+
 /* Switch — on/off setting that applies immediately:
    <label class="switch"><input type="checkbox" role="switch"> Text</label> */
 .switch {
@@ -2069,6 +2134,11 @@ legend.form-label {
 .radio-option:hover,
 .checkbox-option:hover {
   background: var(--color-hover);
+}
+
+:is(.radio-option, .checkbox-option):has(input:disabled) {
+  background: var(--color-hover);
+  border-color: var(--color-border);
 }
 
 .radio-option input,
@@ -3980,6 +4050,667 @@ html.display-mode.near {
 }
 
 /* ================================================================
+   19b. WORKBENCH MODE (simulators, editors, planners)
+   <html class="workbench">: the window is the app. The page never
+   scrolls, the panels do. The header doubles as the command bar;
+   a tool panel (left), the stage (centre), an inspector (right)
+   and a dock (bottom) share the screen. Paper rules still hold:
+   hairlines between regions, no shadows except on what floats,
+   brand colour only on what you click, selection in ink.
+
+   <header class="app-header workbench-bar">
+     <div class="app-brand">…</div>
+     <div class="command-bar" role="toolbar" aria-label="…">
+       <div class="command-group" role="group" aria-label="…">…</div></div>
+     <div class="header-actions">…</div></header>
+   <div class="workbench-layout">
+     <aside class="tool-panel">…<div class="palette">…</div></aside>
+     <main class="workbench-main" id="main">
+       <div class="workbench-stage">…</div>
+       <section class="dock">…</section></main>
+     <aside class="inspector">…</aside></div>
+   ================================================================ */
+html.workbench {
+  --tool-panel-width: 8.5rem;
+  --inspector-width: 22rem;
+  --dock-height: 16rem;
+  height: 100%;
+  overflow: hidden;
+}
+
+html.workbench body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* --- Command bar: the header carries the tools ------------------- */
+.app-header.workbench-bar {
+  position: relative;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-5);
+  height: auto;
+  min-height: var(--header-height);
+  padding: var(--space-1) var(--space-4);
+}
+
+.workbench-bar .app-brand {
+  flex-shrink: 0;
+}
+
+.workbench-bar .header-actions {
+  margin-left: auto;
+}
+
+.command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.command-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Groups are set apart by a hairline, not by boxes */
+.command-group + .command-group {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-border);
+}
+
+.command-bar .btn {
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
+}
+
+.command-bar .btn.icon-only {
+  min-width: 34px;
+  padding: var(--space-1);
+}
+
+/* A command that stays on (a panel that is open, a tool that is
+   armed): hover well + ink bar underneath — not colour alone */
+.command-bar .btn[aria-pressed="true"],
+.command-bar .btn[aria-expanded="true"] {
+  background: var(--color-hover);
+  box-shadow: inset 0 -2px 0 var(--color-text);
+}
+
+/* Inline labelled control in the bar: „Tempo [——●——] 1 %“ */
+.command-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.command-field .range-slider {
+  width: 5.5rem;
+}
+
+.command-field output {
+  min-width: 3.5em;
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* <button class="btn ghost"><svg …/><span class="command-label">Exportieren</span></button>
+   Below 1280 px only the icon shows (in the command bar and in the
+   header actions, e.g. „Hilfe“); the label stays the button's
+   accessible name, and title repeats it for the mouse. */
+@media (max-width: 1280px) {
+  .command-bar .command-label,
+  .workbench-bar .header-actions .command-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .command-bar .btn:has(> .command-label),
+  .workbench-bar .header-actions .btn:has(> .command-label) {
+    min-width: 34px;
+    padding: var(--space-1);
+  }
+}
+
+/* --- Layout -------------------------------------------------------- */
+.workbench-layout {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.workbench-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* --- Tool panel + palette (left) ---------------------------------
+   Its width never changes between modes, so the stage — and every
+   object on it — stays where it was when the content swaps. */
+.tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: var(--tool-panel-width);
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.palette-label {
+  padding: 0 var(--space-2) var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-muted);
+}
+
+/* <button class="palette-item" type="button" aria-pressed="false">
+     <img src="…" alt=""> Switch</button>
+   Click arms the tool (aria-pressed), a click on the stage uses it;
+   dragging is the shortcut, never the only way (WCAG 2.5.7). */
+.palette-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.palette-item > img,
+.palette-item > svg {
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+}
+
+.palette-item:hover {
+  background: var(--color-hover);
+}
+
+.palette-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.palette-item[draggable="true"] {
+  cursor: grab;
+}
+
+/* Armed tool: well + ink bar on the edge + bold — like the current
+   page in the sidebar, but in ink: it is a selection, not a link */
+.palette-item[aria-pressed="true"] {
+  background: var(--color-hover);
+  box-shadow: inset 3px 0 0 var(--color-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.palette-item:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* --- Stage (centre) ------------------------------------------------
+   The stage holds the app's own drawing (SVG, canvas). It does not
+   scroll itself: put the drawing into .stage-scroll, so hint and
+   controls stay put while the drawing scrolls underneath. */
+.workbench-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.stage-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+/* A drawing may be larger than the stage — it scrolls instead */
+.workbench-stage svg {
+  max-width: none;
+}
+
+/* Contextual hint on top of the stage: what the next click does.
+   <p class="stage-hint" role="status">Klicke auf das zweite Gerät. <kbd>Esc</kbd> bricht ab.</p> */
+.stage-hint {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - 2 * var(--space-5));
+  padding: var(--space-2) var(--space-4);
+  transform: translateX(-50%);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-sm);
+}
+
+.stage-hint:empty {
+  display: none;
+}
+
+.stage-hint svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+/* Floating controls in a corner of the stage (zoom, fit) */
+/* Bottom LEFT: the bottom-right corner belongs to the toasts. */
+.stage-controls {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.stage-controls .btn {
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-controls .btn.icon-only {
+  min-width: 32px;
+}
+
+/* Empty stage: an .empty-state centred over it — state + next action */
+.stage-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--space-8);
+  pointer-events: none;
+}
+
+.stage-empty > * {
+  max-width: 30rem;
+  pointer-events: auto;
+}
+
+/* --- Inspector (right): properties of the selection ---------------- */
+.inspector {
+  display: flex;
+  flex-direction: column;
+  width: var(--inspector-width);
+  flex-shrink: 0;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.inspector-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inspector-header > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector-title {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.inspector-subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.inspector-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+/* Sections: a small bold title, a hairline between them */
+.inspector-section + .inspector-section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.inspector-section-title {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.inspector .form-group {
+  margin-bottom: var(--space-4);
+}
+
+.inspector .form-label {
+  font-size: var(--font-size-sm);
+}
+
+.inspector .form-input,
+.inspector .form-select {
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
+}
+
+/* Settings in a narrow column: one check or switch per line */
+.inspector .check,
+.inspector .switch {
+  display: flex;
+}
+
+.inspector-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-hover);
+}
+
+/* --- Dock (bottom of the main column): logs, traces, consoles ------
+   Resize with the separator (mouse or ↑/↓, b3.js); .collapsed keeps
+   only the header row. */
+.dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  height: var(--dock-height);
+  min-height: 0;
+  max-height: 75%;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.dock.collapsed {
+  height: auto;
+}
+
+.dock.collapsed > :not(.dock-header) {
+  display: none;
+}
+
+/* <div class="dock-resize" role="separator" aria-orientation="horizontal"
+        aria-label="Höhe ändern" tabindex="0"></div> */
+.dock-resize {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  height: 7px;
+  margin: -4px 0 -3px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.dock-resize::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 2.5rem;
+  height: 3px;
+  margin-left: -1.25rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-border-strong);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.dock-resize:hover::after,
+.dock-resize:focus-visible::after {
+  opacity: 1;
+}
+
+.dock-resize:focus-visible {
+  outline-offset: -2px;
+}
+
+.dock-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dock.collapsed .dock-header {
+  border-bottom: 0;
+}
+
+.dock-title {
+  flex-shrink: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Tabs inside the dock header: same tabs, no own rule or margin */
+.dock-header .tabs {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: -1px;
+  border-bottom: 0;
+}
+
+.dock-header .tab {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* --- Floating panel: a small window over the stage ---------------
+   For a table or detail that belongs to one object on the stage.
+   It floats, so it may cast a shadow. Optional [data-b3-drag]: the
+   header moves it (b3.js). */
+.floating-panel {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  min-width: 16rem;
+  max-width: calc(100% - 2 * var(--space-4));
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.floating-panel-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  user-select: none;
+}
+
+.floating-panel[data-b3-drag] .floating-panel-header {
+  cursor: grab;
+  touch-action: none;
+}
+
+.floating-panel-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.floating-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.floating-panel-body.flush {
+  padding: 0;
+}
+
+/* --- Narrow screens -------------------------------------------------
+   Tablet: the inspector floats over the stage instead of squeezing it.
+   Phone: the tool panel becomes a strip above the stage. */
+@media (max-width: 1024px) {
+  .workbench-layout > .inspector {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    max-width: 100%;
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+@media (max-width: 768px) {
+  .workbench-layout {
+    flex-direction: column;
+  }
+
+  .tool-panel {
+    flex-direction: row;
+    width: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .palette {
+    flex-direction: row;
+  }
+
+  .palette-label {
+    display: none;
+  }
+
+  .palette-item {
+    width: 4.75rem;
+    flex-shrink: 0;
+  }
+
+  .palette-item[aria-pressed="true"] {
+    box-shadow: inset 0 -3px 0 var(--color-text);
+  }
+}
+
+@media (forced-colors: active) {
+  .palette-item[aria-pressed="true"],
+  .command-bar .btn[aria-pressed="true"],
+  .command-bar .btn[aria-expanded="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .dock-resize::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+@media print {
+  html.workbench,
+  html.workbench body {
+    height: auto;
+    overflow: visible;
+  }
+
+  .tool-panel,
+  .inspector,
+  .dock,
+  .stage-hint,
+  .stage-controls,
+  .floating-panel {
+    display: none !important;
+  }
+
+  .workbench-stage,
+  .stage-scroll {
+    position: static;
+    overflow: visible;
+  }
+}
+
+/* ================================================================
    20. RESPONSIVE
    ================================================================ */
 @media (max-width: 1024px) {
@@ -4116,6 +4847,7 @@ html.display-mode.near {
   }
 
   .toast-region,
+  .toast-region[popover],
   body > .toast {
     left: var(--space-4);
     right: var(--space-4);
@@ -4301,12 +5033,42 @@ html.display-mode.near {
     break-after: avoid;
   }
 
-  body {
+  /* Block, not flex: a flex column breaks badly across pages */
+  body,
+  .app-layout {
+    display: block;
+    min-height: 0;
     background: none;
+  }
+
+  /* Paper is read from the hand, not from the back row */
+  html.display-mode,
+  html.display-mode.near {
+    font-size: 100%;
   }
 
   .main-content {
     padding: 0;
+  }
+
+  /* Browsers leave out backgrounds when printing. Where the fill IS the
+     information – a bar, a share, a grade, a selection – it must print,
+     or the chart is a row of numbers over an empty axis. */
+  .bar,
+  .hbar-fill,
+  .legend-color,
+  .pie-chart,
+  .progress,
+  .progress-bar,
+  .progress-tiles .tile,
+  .progress-icon,
+  .data-table :is(.cell-success, .cell-warning, .cell-error, .cell-info),
+  .pill[aria-pressed="true"],
+  .pill.active,
+  .segmented button[aria-pressed="true"],
+  .switch input {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .card,
